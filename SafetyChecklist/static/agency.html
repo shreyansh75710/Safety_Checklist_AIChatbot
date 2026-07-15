@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Agency Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .card { border: 1px solid #ccc; padding: 15px; background: #fafafa; margin-bottom: 20px; border-radius: 5px;}
+        pre { background: #eee; padding: 10px; overflow-x: auto; border: 1px solid #ddd;}
+        .btn { padding: 10px 20px; font-weight: bold; cursor: pointer; border: none; border-radius: 3px;}
+        .approve { background: #10b981; color: white; }
+        .approve:hover { background: #059669; }
+        .reject { background: #ef4444; color: white; }
+        .reject:hover { background: #dc2626; }
+    </style>
+</head>
+<body>
+    <h2>Customer Service Agency Dashboard (Human-in-the-Loop)</h2>
+    <a href="/" style="font-size:12px; color:blue;">&larr; Back to Home</a><br><br>
+    
+    <button onclick="pollPending()" style="padding: 10px; cursor: pointer;">🔄 Refresh Pending Transactions</button>
+    <p style="font-size: 12px; color: gray;">(In a real app, this would poll automatically via WebSockets or long-polling)</p>
+    
+    <div id="container" style="margin-top: 20px;"></div>
+
+    <script>
+        async function pollPending() {
+            const container = document.getElementById('container');
+            container.innerHTML = "<p>Checking for pending approvals...</p>";
+            
+            try {
+                const resp = await fetch('/agency/pending');
+                const data = await resp.json();
+                
+                if (!data.pending) {
+                    container.innerHTML = "<p>✅ No pending approvals.</p>";
+                    return;
+                }
+
+                container.innerHTML = `
+                    <div class="card">
+                        <h3>⚠️ Pending Transaction Request</h3>
+                        <p><strong>Proposed Action:</strong></p>
+                        <pre>${JSON.stringify(data.action, null, 2)}</pre>
+                        <p><strong>Recent Chat Context:</strong></p>
+                        <pre>${data.messages.join('\n\n')}</pre>
+                        
+                        <div style="margin-top: 15px;">
+                            <button class="btn approve" onclick="respond('approve')">Approve Transaction</button>
+                            <button class="btn reject" onclick="respond('reject')">Reject Transaction</button>
+                        </div>
+                    </div>
+                `;
+            } catch (err) {
+                container.innerHTML = "<p style='color:red;'>Error connecting to server.</p>";
+            }
+        }
+
+        async function respond(decision) {
+            try {
+                await fetch('/agency/respond', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({decision: decision})
+                });
+                alert("Decision submitted successfully: " + decision);
+                pollPending(); // Refresh list
+            } catch (err) {
+                alert("Error submitting decision");
+            }
+        }
+
+        // Initial poll
+        pollPending();
+    </script>
+</body>
+</html>

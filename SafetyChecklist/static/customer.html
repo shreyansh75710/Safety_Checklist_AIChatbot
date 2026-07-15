@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Customer UI</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .chat-box { height: 400px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; background: #fafafa; }
+        .msg { margin-bottom: 10px; padding: 8px; border-radius: 4px; }
+        .user { background: #e3f2fd; text-align: right; }
+        .agent { background: #f1f8e9; }
+        .system { background: #ffebee; color: #c62828; }
+        .pending-banner { display: none; background: #fff9c4; padding: 10px; margin-bottom: 10px; border: 1px solid #fbc02d; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h2>Customer Service Chat</h2>
+    <a href="/" style="font-size:12px; color:blue;">&larr; Back to Home</a><br><br>
+    
+    <div style="background: #eee; padding:10px; border:1px solid #ccc; margin-bottom:15px;">
+        <label>Warehouse Status: <select id="wh"><option value="OK">OK</option><option value="TIMEOUT">TIMEOUT</option></select></label> &nbsp;&nbsp;&nbsp;
+        <label>Session Token: <select id="tk"><option value="valid_token">Valid</option><option value="invalid_token">Invalid</option></select></label>
+    </div>
+
+    <div id="pendingBanner" class="pending-banner">⚠️ Your request requires manual review by a human agent. Please wait...</div>
+
+    <div id="chatBox" class="chat-box"></div>
+    <form id="chatForm">
+        <input type="text" id="chatInput" placeholder="Message... e.g. 'I want a refund'" style="width: 70%; padding: 8px;" required>
+        <button type="submit" id="sendBtn" style="padding: 8px;">Send</button>
+    </form>
+
+    <script>
+        const chatBox = document.getElementById('chatBox');
+        const form = document.getElementById('chatForm');
+        const input = document.getElementById('chatInput');
+        const banner = document.getElementById('pendingBanner');
+        const sendBtn = document.getElementById('sendBtn');
+        let pollInterval = null;
+
+        function addMsg(role, content) {
+            const div = document.createElement('div');
+            div.className = 'msg ' + role;
+            div.textContent = role.toUpperCase() + ": " + content;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function pollStatus() {
+            pollInterval = setInterval(async () => {
+                try {
+                    const resp = await fetch('/chat/status');
+                    const data = await resp.json();
+                    
+                    if (data.status === 'completed') {
+                        clearInterval(pollInterval);
+                        pollInterval = null;
+                        
+                        banner.style.display = 'none';
+                        addMsg(data.message.role, data.message.content);
+                        
+                        input.disabled = false;
+                        sendBtn.disabled = false;
+                        input.focus();
+                    }
+                } catch(e) {
+                    console.error("Polling error", e);
+                }
+            }, 2000); // Check every 2 seconds
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = input.value;
+            addMsg('user', text);
+            input.value = '';
+            
+            banner.style.display = 'none';
+            input.disabled = true;
+            sendBtn.disabled = true;
+
+            try {
+                const resp = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: text,
+                        warehouse_status: document.getElementById('wh').value,
+                        token: document.getElementById('tk').value
+                    })
+                });
+                const data = await resp.json();
+                
+                data.responses.forEach(r => addMsg(r.role, r.content));
+                
+                if (data.pending_approval) {
+                    banner.style.display = 'block';
+                    pollStatus();
+                } else {
+                    input.disabled = false;
+                    sendBtn.disabled = false;
+                    input.focus();
+                }
+            } catch (err) {
+                addMsg('system', 'Error connecting to server.');
+                input.disabled = false;
+                sendBtn.disabled = false;
+            } 
+        });
+    </script>
+</body>
+</html>
