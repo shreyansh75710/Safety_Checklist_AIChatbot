@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>T-Shirt Store</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background: #f4f4f9; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 400px; margin: 0 auto; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 8px; box-sizing: border-box; }
+        button { background: #3b82f6; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; width: 100%; font-size: 16px; }
+        button:hover { background: #2563eb; }
+        #result { margin-top: 20px; padding: 10px; background: #e6f4ea; color: #1e8e3e; border: 1px solid #ceead6; display: none; border-radius: 4px;}
+    </style>
+</head>
+<body>
+    <a href="/">&larr; Back to Home</a>
+    <h2 style="text-align: center;">Buy a T-Shirt!</h2>
+    <div class="card">
+        <form id="orderForm">
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" id="name" required>
+            </div>
+            <div class="form-group">
+                <label>Shipping Address</label>
+                <input type="text" id="address" required>
+            </div>
+            <div class="form-group">
+                <label>Phone Number</label>
+                <input type="text" id="phone" required>
+            </div>
+            <div class="form-group">
+                <label>T-Shirt Size</label>
+                <select id="size">
+                    <option value="S">Small (S)</option>
+                    <option value="M">Medium (M)</option>
+                    <option value="L">Large (L)</option>
+                    <option value="XL">Extra Large (XL)</option>
+                </select>
+            </div>
+            <button type="submit">Place Order</button>
+        </form>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        document.getElementById('orderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                name: document.getElementById('name').value,
+                address: document.getElementById('address').value,
+                phone: document.getElementById('phone').value,
+                size: document.getElementById('size').value
+            };
+
+            const resp = await fetch('/store/order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await resp.json();
+            
+            const resDiv = document.getElementById('result');
+            resDiv.style.display = 'block';
+            resDiv.innerHTML = `<strong>Order Placed Successfully!</strong><br><br>Your Order ID is: <strong style="font-size: 24px; color: black; display: block; margin: 10px 0; background: #fff; padding: 5px; border: 1px dashed #ccc; text-align: center;">${data.order_id}</strong>Save this ID to manage your order with our Customer Service AI.`;
+            document.getElementById('orderForm').reset();
+        });
+    </script>
+</body>
+</html>
